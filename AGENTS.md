@@ -10,7 +10,9 @@
 - **Event page (`/events/$publicId`)** — inline join for guests without a
   participant, then the availability calendar: mark/edit your own availability
   (tap/click, drag-create, move/resize blocks), see everyone's overlap as a
-  heat map, share the link, leave the event. Organizers additionally get event
+  heat map (hover or focus a participant's badge to list their free days and
+  show only their times; click/tap pins that view), share the link, leave the
+  event. Organizers additionally get event
   settings (event timezone, slot interval, calendar hours) and event deletion.
 
 On desktop, month view is a day-level overview: each day is shaded by its peak

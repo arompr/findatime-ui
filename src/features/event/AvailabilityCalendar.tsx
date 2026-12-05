@@ -39,8 +39,10 @@ import {
   dayPeaks,
   dayWindows,
   densityAt,
+  freeDays,
   heatLevel,
   maxCount,
+  mergeRanges,
   namesFreeAt,
 } from "@/lib/availability-density";
 import { messageFor } from "@/lib/errors";
@@ -220,6 +222,8 @@ export function AvailabilityCalendar({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [justSaved, setJustSaved] = useState(false);
   const [highlightBest, setHighlightBest] = useState(false);
+  const [hoveredParticipantId, setHoveredParticipantId] = useState<string | null>(null);
+  const [pinnedParticipantId, setPinnedParticipantId] = useState<string | null>(null);
   const [inspection, setInspection] = useState<SlotInspection | null>(null);
   const defaultView = isMobile ? "day" : "week";
   // The calendar remounts with defaultView when the breakpoint flips, so the
@@ -351,9 +355,33 @@ export function AvailabilityCalendar({
           name: participant.name,
           responded: participant.ranges.length > 0,
           isMe: participant.isMe,
+          days: freeDays(mergeRanges(participant.ranges)),
         })),
     [everyone],
   );
+
+  // A hovered/focused badge previews one person's times; a click (tap on
+  // phones) pins them until cleared. Both only apply in read mode.
+  const spotlightId =
+    mode === "read"
+      ? [hoveredParticipantId, pinnedParticipantId].find(
+          (id) => id !== null && everyone.some((participant) => participant.id === id),
+        ) ?? null
+      : null;
+  const activePinnedId =
+    mode === "read" && everyone.some((participant) => participant.id === pinnedParticipantId)
+      ? pinnedParticipantId
+      : null;
+
+  const spotlight = useMemo(() => {
+    const participant = everyone.find((candidate) => candidate.id === spotlightId);
+    if (!participant) return null;
+    const ranges = mergeRanges(participant.ranges);
+    const days = new Set(
+      freeDays(ranges).map((day) => dayjs(day.dayStartMs).format("YYYY-MM-DD")),
+    );
+    return { ranges, days };
+  }, [everyone, spotlightId]);
 
   const markedDays = useMemo(() => {
     const days = new Set<string>();
@@ -369,6 +397,14 @@ export function AvailabilityCalendar({
 
   const getCellClassName = useCallback(
     (info: CellInfo) => {
+      if (spotlight) {
+        const free = isWholeDay(info.start, info.end)
+          ? spotlight.days.has(info.start.format("YYYY-MM-DD"))
+          : spotlight.ranges.some(
+              (range) => range.startMs <= info.start.valueOf() && info.start.valueOf() < range.endMs,
+            );
+        return free ? "findatime-heat-4" : "";
+      }
       const count = isWholeDay(info.start, info.end)
         ? (peaks.get(info.start.format("YYYY-MM-DD"))?.count ?? 0)
         : densityAt(densitySegments, info.start.valueOf());
@@ -376,7 +412,7 @@ export function AvailabilityCalendar({
       const level = heatLevel(count, total);
       return level > 0 ? `findatime-heat-${level}` : "";
     },
-    [densitySegments, peaks, bestOnly, peakCount, total],
+    [densitySegments, peaks, bestOnly, peakCount, total, spotlight],
   );
 
   // Turning the highlight on jumps to the next peak window (or the latest past
@@ -384,6 +420,7 @@ export function AvailabilityCalendar({
   const handleHighlightBestChange = (value: boolean) => {
     setHighlightBest(value);
     if (!value) return;
+    setPinnedParticipantId(null);
     const peakSegments = densitySegments.filter((segment) => segment.count === peakCount);
     const nowMs = Date.now();
     const target =
@@ -624,6 +661,8 @@ export function AvailabilityCalendar({
     saveMutation.reset();
     setInspection(null);
     setJustSaved(false);
+    setHoveredParticipantId(null);
+    setPinnedParticipantId(null);
     setMode("edit");
   };
 
@@ -708,6 +747,13 @@ export function AvailabilityCalendar({
               total={total}
               peakCount={peakCount}
               highlightBest={bestOnly}
+              spotlightId={spotlightId}
+              pinnedId={activePinnedId}
+              onSpotlightHover={setHoveredParticipantId}
+              onSpotlightPin={(id) => {
+                setPinnedParticipantId(id);
+                if (id !== null) setHighlightBest(false);
+              }}
               onHighlightBestChange={handleHighlightBestChange}
               onBestTimeClick={(startMs) =>
                 isMonth
