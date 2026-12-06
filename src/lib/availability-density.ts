@@ -159,3 +159,47 @@ export function dayWindows(
     .sort((a, b) => b.count - a.count || a.startMs - b.startMs)
     .slice(0, limit);
 }
+
+export type TimeRange = {
+  startMs: number;
+  endMs: number;
+};
+
+export type FreeDay = {
+  dayStartMs: number;
+  ranges: TimeRange[];
+};
+
+/** One participant's ranges merged into a sorted union of instants. */
+export function mergeRanges(ranges: AvailabilityRange[]): TimeRange[] {
+  const sorted = ranges
+    .map((range) => ({ startMs: Date.parse(range.startUtc), endMs: Date.parse(range.endUtc) }))
+    .filter((range) => range.endMs > range.startMs)
+    .sort((a, b) => a.startMs - b.startMs);
+  const merged: TimeRange[] = [];
+  for (const range of sorted) {
+    const last = merged[merged.length - 1];
+    if (last && range.startMs <= last.endMs) {
+      last.endMs = Math.max(last.endMs, range.endMs);
+    } else {
+      merged.push({ ...range });
+    }
+  }
+  return merged;
+}
+
+/** A merged union split at local midnight and grouped by day, earliest first. */
+export function freeDays(merged: TimeRange[]): FreeDay[] {
+  const days: FreeDay[] = [];
+  for (const piece of splitByDay(merged.map((range) => ({ ...range, count: 1 })))) {
+    const dayStartMs = dayjs(piece.startMs).startOf("day").valueOf();
+    const range = { startMs: piece.startMs, endMs: piece.endMs };
+    const last = days[days.length - 1];
+    if (last?.dayStartMs === dayStartMs) {
+      last.ranges.push(range);
+    } else {
+      days.push({ dayStartMs, ranges: [range] });
+    }
+  }
+  return days;
+}

@@ -1,5 +1,8 @@
+import { useState } from "react";
 import { CalendarCheck, Target } from "lucide-react";
 import { Tooltip } from "@/components/ui/Tooltip";
+import { useIsTouch } from "@/hooks/useMediaQuery";
+import type { FreeDay } from "@/lib/availability-density";
 import { formatDayLabel, formatTimeRange } from "@/lib/time";
 
 export type ParticipantStatus = {
@@ -7,6 +10,8 @@ export type ParticipantStatus = {
   name: string;
   responded: boolean;
   isMe: boolean;
+  /** Merged free times grouped by local day, earliest first. */
+  days: FreeDay[];
 };
 
 export type BestTime = {
@@ -28,6 +33,7 @@ type ResponsesSummaryProps = {
 
 const LEVELS = [1, 2, 3, 4] as const;
 const MAX_AVATARS = 6;
+const MAX_TOOLTIP_DAYS = 5;
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -38,13 +44,49 @@ function initials(name: string): string {
   return letters.toUpperCase();
 }
 
+function upcomingDays(days: FreeDay[]): FreeDay[] {
+  const nowMs = Date.now();
+  return days.filter((day) => day.ranges[day.ranges.length - 1].endMs > nowMs);
+}
+
+function AvatarTooltip({ participant }: { participant: ParticipantStatus }) {
+  const name = participant.isMe ? `${participant.name} (you)` : participant.name;
+  if (!participant.responded) return <>{name} · hasn't responded yet</>;
+  const upcoming = upcomingDays(participant.days);
+  const more = upcoming.length - MAX_TOOLTIP_DAYS;
+  return (
+    <div className="flex flex-col gap-1">
+      <span>{name}</span>
+      {upcoming.length > 0 ? (
+        <ul className="flex flex-col gap-0.5 font-normal">
+          {upcoming.slice(0, MAX_TOOLTIP_DAYS).map((day) => (
+            <li key={day.dayStartMs} className="flex gap-2">
+              <span className="shrink-0 font-medium">{formatDayLabel(day.dayStartMs)}</span>
+              <span className="tabular-nums opacity-80">
+                {day.ranges.map((range) => formatTimeRange(range.startMs, range.endMs)).join(", ")}
+              </span>
+            </li>
+          ))}
+          {more > 0 && (
+            <li className="opacity-70">
+              +{more} more {more === 1 ? "day" : "days"}
+            </li>
+          )}
+        </ul>
+      ) : (
+        <span className="font-normal opacity-80">No upcoming times</span>
+      )}
+    </div>
+  );
+}
+
 function Avatar({ participant }: { participant: ParticipantStatus }) {
   const label = `${participant.isMe ? `${participant.name} (you)` : participant.name} · ${
     participant.responded ? "added their times" : "hasn't responded yet"
   }`;
   return (
     <Tooltip
-      content={label}
+      content={<AvatarTooltip participant={participant} />}
       touchTrigger="tap"
       className="relative -ml-1.5 first:ml-0 hover:z-10 focus-within:z-10"
     >
@@ -82,35 +124,48 @@ export function ResponsesSummary({
   onHighlightBestChange,
   onBestTimeClick,
 }: ResponsesSummaryProps) {
+  const isTouch = useIsTouch();
+  const [expanded, setExpanded] = useState(false);
   const responded = participants.filter(
     (participant) => participant.responded,
   ).length;
-  const shown = participants.slice(0, MAX_AVATARS);
-  const hidden = participants.slice(MAX_AVATARS);
+  // Showing a sixth avatar costs the same room as the "+1" badge would.
+  const collapsed = !expanded && participants.length > MAX_AVATARS + 1;
+  const shown = collapsed ? participants.slice(0, MAX_AVATARS) : participants;
+  const hidden = collapsed ? participants.slice(MAX_AVATARS) : [];
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className={`flex items-center gap-y-1.5 ${collapsed ? "" : "flex-wrap"}`}>
             {shown.map((participant) => (
               <Avatar key={participant.id} participant={participant} />
             ))}
             {hidden.length > 0 && (
               <Tooltip
-                content={hidden
-                  .map((participant) => participant.name)
-                  .join(", ")}
-                touchTrigger="tap"
-                className="-ml-1.5"
+                content={`${hidden.map((participant) => participant.name).join(", ")} · ${
+                  isTouch ? "tap" : "click"
+                } to show all`}
               >
-                <span
-                  tabIndex={0}
-                  className="inline-flex size-8 cursor-default items-center justify-center rounded-full border-2 border-card bg-secondary text-[11px] font-semibold text-muted-foreground"
+                <button
+                  type="button"
+                  aria-label={`Show ${hidden.length} more participants`}
+                  onClick={() => setExpanded(true)}
+                  className="-ml-1.5 inline-flex size-8 cursor-pointer items-center justify-center rounded-full border-2 border-card bg-secondary text-[11px] font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   +{hidden.length}
-                </span>
+                </button>
               </Tooltip>
+            )}
+            {expanded && participants.length > MAX_AVATARS + 1 && (
+              <button
+                type="button"
+                onClick={() => setExpanded(false)}
+                className="ml-1.5 inline-flex min-h-8 cursor-pointer items-center rounded-full px-2 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Show less
+              </button>
             )}
           </div>
           <p className="text-sm text-muted-foreground">

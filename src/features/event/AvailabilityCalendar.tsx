@@ -39,8 +39,10 @@ import {
   dayPeaks,
   dayWindows,
   densityAt,
+  freeDays,
   heatLevel,
   maxCount,
+  mergeRanges,
   namesFreeAt,
 } from "@/lib/availability-density";
 import { messageFor } from "@/lib/errors";
@@ -351,6 +353,7 @@ export function AvailabilityCalendar({
           name: participant.name,
           responded: participant.ranges.length > 0,
           isMe: participant.isMe,
+          days: freeDays(mergeRanges(participant.ranges)),
         })),
     [everyone],
   );
