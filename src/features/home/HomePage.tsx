@@ -2,8 +2,8 @@ import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { CalendarPlus, Link2, Plus, Users } from "lucide-react";
 import { messageFor } from "@/lib/errors";
-import { useEventByPublicId, useJoinEvent } from "@/features/event/queries";
-import { JoinEventForm } from "@/features/event/components/JoinEventForm";
+import { useEventByPublicId } from "@/features/event/queries";
+import { JoinPanel } from "@/features/event/JoinPanel";
 import { Button } from "@/components/ui/Button";
 import { useCreateEvent } from "./queries.ts";
 import { JoinCodeForm } from "./components/JoinCodeForm";
@@ -29,7 +29,6 @@ export function HomePage() {
 
   const eventQuery = useEventByPublicId(publicId);
   const createMutation = useCreateEvent();
-  const joinMutation = useJoinEvent();
 
   const handleCode = (input: string) => {
     const code = parseCode(input);
@@ -56,31 +55,15 @@ export function HomePage() {
             key="join"
             className="animate-in fade-in slide-in-from-right-3 duration-300"
           >
-            <JoinEventForm
+            <JoinPanel
+              publicId={publicId}
               eventName={eventQuery.data.name}
-              loading={joinMutation.isPending}
-              error={
-                joinMutation.isError
-                  ? messageFor(joinMutation.error, "Could not join the event.")
-                  : undefined
-              }
-              onBack={() => {
-                setPublicId(null);
-                joinMutation.reset();
-              }}
-              onSubmit={(name) => {
-                if (publicId === null) return;
-                joinMutation.mutate(
-                  { publicId, name },
-                  {
-                    onSuccess: () => {
-                      void navigate({
-                        to: "/events/$publicId",
-                        params: { publicId },
-                      });
-                    },
-                  },
-                );
+              onBack={() => setPublicId(null)}
+              onJoined={() => {
+                void navigate({
+                  to: "/events/$publicId",
+                  params: { publicId },
+                });
               }}
             />
           </div>
@@ -146,9 +129,9 @@ export function HomePage() {
               : undefined
           }
           onClose={() => setShowCreate(false)}
-          onSubmit={(name, organizerName) =>
+          onSubmit={(name, organizerName, organizerPin) =>
             createMutation.mutate(
-              { name, organizerName },
+              { name, organizerName, organizerPin },
               {
                 onSuccess: (data) => {
                   setShowCreate(false);

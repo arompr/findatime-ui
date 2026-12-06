@@ -12,7 +12,8 @@ export function useMyEvents() {
 export function useCreateEvent() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: { name: string; organizerName: string }) => createEvent(input),
+    mutationFn: (input: { name: string; organizerName: string; organizerPin?: string }) =>
+      createEvent(input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: eventKeys.all });
     },

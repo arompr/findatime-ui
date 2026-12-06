@@ -57,6 +57,9 @@ const BY_ERROR_CODE: Record<string, string> = {
   invalid_day_window: "Pick an end time after the start time.",
   unauthorized: "We couldn't recognize this browser. Reload the page and try again.",
   rate_limited: "Too many attempts. Wait a minute and try again.",
+  invalid_pin: "That PIN doesn't match.",
+  pin_locked: "Too many wrong tries. Wait a while and try again.",
+  pin_not_set: "This person hasn't set a PIN, so their spot can't be opened from another device.",
 };
 
 export function messageFor(error: unknown, fallback: string): string {

@@ -18,7 +18,6 @@ import {
   useDeleteEvent,
   useEventByPublicId,
   useIsOrganizer,
-  useJoinEvent,
   useLeaveEvent,
   useMyParticipant,
   useUpdateEventParams,
@@ -26,7 +25,7 @@ import {
 import { AvailabilityCalendar } from "./AvailabilityCalendar";
 import { EventHeader } from "./components/EventHeader";
 import { EventSettingsModal } from "./components/EventSettingsModal";
-import { JoinEventForm } from "./components/JoinEventForm";
+import { JoinPanel } from "./JoinPanel";
 
 type EventPageProps = {
   publicId: string;
@@ -70,7 +69,6 @@ export function EventPage({ publicId }: EventPageProps) {
   const eventQuery = useEventByPublicId(publicId);
   const participantQuery = useMyParticipant(publicId);
   const organizerQuery = useIsOrganizer(publicId);
-  const joinMutation = useJoinEvent();
   const leaveMutation = useLeaveEvent();
   const updateParamsMutation = useUpdateEventParams();
   const deleteMutation = useDeleteEvent();
@@ -124,15 +122,7 @@ export function EventPage({ publicId }: EventPageProps) {
           Add your name, then mark when you're free.
         </p>
         <div className="mt-5">
-          <JoinEventForm
-            loading={joinMutation.isPending}
-            error={
-              joinMutation.isError
-                ? messageFor(joinMutation.error, "Could not join the event.")
-                : undefined
-            }
-            onSubmit={(name) => joinMutation.mutate({ publicId, name })}
-          />
+          <JoinPanel publicId={publicId} />
         </div>
       </div>
     );

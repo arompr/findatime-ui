@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { CalendarCheck, Target } from "lucide-react";
+import { Avatar } from "@/components/ui/Avatar";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { useIsTouch } from "@/hooks/useMediaQuery";
 import type { FreeDay } from "@/lib/availability-density";
@@ -34,15 +35,6 @@ type ResponsesSummaryProps = {
 const LEVELS = [1, 2, 3, 4] as const;
 const MAX_AVATARS = 6;
 const MAX_TOOLTIP_DAYS = 5;
-
-function initials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  const letters =
-    parts.length > 1
-      ? parts[0][0] + parts[parts.length - 1][0]
-      : name.slice(0, 2);
-  return letters.toUpperCase();
-}
 
 function upcomingDays(days: FreeDay[]): FreeDay[] {
   const nowMs = Date.now();
@@ -80,7 +72,7 @@ function AvatarTooltip({ participant }: { participant: ParticipantStatus }) {
   );
 }
 
-function Avatar({ participant }: { participant: ParticipantStatus }) {
+function ParticipantAvatar({ participant }: { participant: ParticipantStatus }) {
   const label = `${participant.isMe ? `${participant.name} (you)` : participant.name} · ${
     participant.responded ? "added their times" : "hasn't responded yet"
   }`;
@@ -90,23 +82,23 @@ function Avatar({ participant }: { participant: ParticipantStatus }) {
       touchTrigger="tap"
       className="relative -ml-1.5 first:ml-0 hover:z-10 focus-within:z-10"
     >
-      <span
+      <Avatar
+        name={participant.name}
         tabIndex={0}
         aria-label={label}
-        className={`relative inline-flex size-8 cursor-default items-center justify-center rounded-full border-2 border-card text-[11px] font-semibold transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+        className={`cursor-default border-2 border-card transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
           participant.responded
             ? "bg-brand/20 text-foreground"
             : "bg-secondary text-muted-foreground"
         }`}
       >
-        {initials(participant.name)}
         {participant.responded && (
           <span
             aria-hidden
             className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-card bg-success"
           />
         )}
-      </span>
+      </Avatar>
     </Tooltip>
   );
 }
@@ -140,7 +132,7 @@ export function ResponsesSummary({
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <div className={`flex items-center gap-y-1.5 ${collapsed ? "" : "flex-wrap"}`}>
             {shown.map((participant) => (
-              <Avatar key={participant.id} participant={participant} />
+              <ParticipantAvatar key={participant.id} participant={participant} />
             ))}
             {hidden.length > 0 && (
               <Tooltip
