@@ -4,12 +4,15 @@ import { TextInput } from "@/components/ui/TextInput";
 import { Field } from "@/components/ui/Field";
 import { ErrorText } from "@/components/ui/ErrorText";
 import { Modal } from "@/components/ui/Modal";
+import { PinOptIn } from "@/features/event/components/PinOptIn";
+import { isValidPin } from "@/lib/pin";
 
 type CreateEventModalProps = {
   loading: boolean;
   error?: string;
   onClose: () => void;
-  onSubmit: (name: string, organizerName: string) => void;
+  /** `organizerPin` is only set when the organizer chose to protect their spot. */
+  onSubmit: (name: string, organizerName: string, organizerPin?: string) => void;
 };
 
 export function CreateEventModal({
@@ -20,6 +23,11 @@ export function CreateEventModal({
 }: CreateEventModalProps) {
   const [name, setName] = useState("");
   const [organizerName, setOrganizerName] = useState("");
+  const [withPin, setWithPin] = useState(false);
+  const [pin, setPin] = useState("");
+
+  const canSubmit =
+    name.trim() !== "" && organizerName.trim() !== "" && (!withPin || isValidPin(pin));
 
   return (
     <Modal
@@ -31,8 +39,8 @@ export function CreateEventModal({
         className="flex flex-col gap-4"
         onSubmit={(e) => {
           e.preventDefault();
-          if (name.trim() && organizerName.trim()) {
-            onSubmit(name.trim(), organizerName.trim());
+          if (canSubmit) {
+            onSubmit(name.trim(), organizerName.trim(), withPin ? pin : undefined);
           }
         }}
       >
@@ -52,6 +60,13 @@ export function CreateEventModal({
             autoComplete="given-name"
           />
         </Field>
+        <PinOptIn
+          enabled={withPin}
+          onEnabledChange={setWithPin}
+          pin={pin}
+          onPinChange={setPin}
+          disabled={loading}
+        />
         <ErrorText message={error} />
         <div className="mt-1 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button variant="secondary" onClick={onClose}>
@@ -60,7 +75,7 @@ export function CreateEventModal({
           <Button
             type="submit"
             loading={loading}
-            disabled={!name.trim() || !organizerName.trim()}
+            disabled={!canSubmit}
           >
             Create event
           </Button>

@@ -1,11 +1,13 @@
 import {
   client,
   FindAtimeApi,
+  type ClaimParticipantResponse,
   type CreateEventResponse,
   type GetEventAvailabilitiesResponse,
   type GetEventResponse,
   type GetMyParticipantResponse,
   type JoinEventResponse,
+  type ListEventParticipantsResponse,
   type SearchEventsResponse,
   type SetAvailabilityResponse,
   type UpdateEventParamsResponse,
@@ -53,11 +55,21 @@ async function unwrap<T>(call: () => Promise<Envelope<T>>): Promise<T> {
 export type CreateEventParams = {
   name: string;
   organizerName: string;
+  /** Lets the organizer get back in from another device. Omitted when not set. */
+  organizerPin?: string;
 };
 
 export type JoinEventParams = {
   publicId: string;
   participantName: string;
+  /** Lets the participant get back in from another device. Omitted when not set. */
+  pin?: string;
+};
+
+export type ClaimParticipantParams = {
+  publicId: string;
+  participantId: string;
+  pin: string;
 };
 
 export type SetAvailabilityParams = {
@@ -88,6 +100,7 @@ export function searchEvents(): Promise<SearchEventsResponse> {
 export function createEvent({
   name,
   organizerName,
+  organizerPin,
 }: CreateEventParams): Promise<CreateEventResponse> {
   return unwrap(() =>
     FindAtimeApi.createEvent({
@@ -97,6 +110,7 @@ export function createEvent({
         isPasscodeProtected: false,
         // The creator's timezone anchors the event's hours and slot grid.
         timezone: browserTimezone(),
+        organizerPin,
       },
     }),
   );
@@ -124,6 +138,7 @@ export function updateEventParams({
 export function joinEvent({
   publicId,
   participantName,
+  pin,
 }: JoinEventParams): Promise<JoinEventResponse> {
   return unwrap(() =>
     FindAtimeApi.joinEvent({
@@ -133,7 +148,27 @@ export function joinEvent({
         participantName,
         // Recorded for future use; the API doesn't read it yet.
         timezone: browserTimezone(),
+        pin,
       },
+    }),
+  );
+}
+
+export function listEventParticipants(
+  publicId: string,
+): Promise<ListEventParticipantsResponse> {
+  return unwrap(() => FindAtimeApi.listEventParticipants({ path: { publicId } }));
+}
+
+export function claimParticipant({
+  publicId,
+  participantId,
+  pin,
+}: ClaimParticipantParams): Promise<ClaimParticipantResponse> {
+  return unwrap(() =>
+    FindAtimeApi.claimParticipant({
+      path: { publicId, participantId },
+      body: { pin, passcode: null },
     }),
   );
 }

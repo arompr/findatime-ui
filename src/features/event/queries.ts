@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { GetEventResponse } from "@arompr/findatime-typescript-client";
 import {
+  claimParticipant,
   deleteEvent,
   getEvent,
   getEventAvailabilities,
   getMyParticipant,
   joinEvent,
   leaveEvent,
+  listEventParticipants,
   searchEvents,
   setAvailability,
   updateEventParams,
@@ -21,6 +23,7 @@ export const eventKeys = {
   byPublicId: (publicId: string | null) =>
     [...eventKeys.all, "publicId", publicId] as const,
   mine: () => [...eventKeys.all, "mine"] as const,
+  participants: (publicId: string) => [...eventKeys.all, "participants", publicId] as const,
 };
 
 export const participantKeys = {
@@ -100,18 +103,41 @@ export function useEventAvailabilities(publicId: string) {
   });
 }
 
+/**
+ * Everyone in the event, for the "I'm already in this event" picker. Only
+ * fetched once that option is chosen.
+ */
+export function useEventParticipants(publicId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: eventKeys.participants(publicId),
+    queryFn: () => listEventParticipants(publicId),
+    select: (data) => data.participants,
+    enabled,
+  });
+}
+
+/** After joining or claiming, this guest is in the event: refetch everything that depends on it. */
+function invalidateMembership(queryClient: ReturnType<typeof useQueryClient>, publicId: string) {
+  void queryClient.invalidateQueries({ queryKey: eventKeys.all });
+  void queryClient.invalidateQueries({ queryKey: participantKeys.mine(publicId) });
+  void queryClient.invalidateQueries({ queryKey: availabilityKeys.forEvent(publicId) });
+}
+
 export function useJoinEvent() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: { publicId: string; name: string }) =>
-      joinEvent({ publicId: input.publicId, participantName: input.name }),
-    onSuccess: (_data, input) => {
-      void queryClient.invalidateQueries({ queryKey: eventKeys.all });
-      void queryClient.invalidateQueries({ queryKey: participantKeys.mine(input.publicId) });
-      void queryClient.invalidateQueries({
-        queryKey: availabilityKeys.forEvent(input.publicId),
-      });
-    },
+    mutationFn: (input: { publicId: string; name: string; pin?: string }) =>
+      joinEvent({ publicId: input.publicId, participantName: input.name, pin: input.pin }),
+    onSuccess: (_data, input) => invalidateMembership(queryClient, input.publicId),
+  });
+}
+
+export function useClaimParticipant() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { publicId: string; participantId: string; pin: string }) =>
+      claimParticipant(input),
+    onSuccess: (_data, input) => invalidateMembership(queryClient, input.publicId),
   });
 }
 
