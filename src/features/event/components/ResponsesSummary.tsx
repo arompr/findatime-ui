@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CalendarCheck, Target, X } from "lucide-react";
+import { CalendarCheck, Target } from "lucide-react";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { useIsTouch } from "@/hooks/useMediaQuery";
 import type { FreeDay } from "@/lib/availability-density";
@@ -27,11 +27,6 @@ type ResponsesSummaryProps = {
   /** Highest overlap anywhere on the calendar. */
   peakCount: number;
   highlightBest: boolean;
-  /** Participant whose times the calendar is showing alone (hovered or pinned). */
-  spotlightId: string | null;
-  pinnedId: string | null;
-  onSpotlightHover: (id: string | null) => void;
-  onSpotlightPin: (id: string | null) => void;
   onHighlightBestChange: (value: boolean) => void;
   onBestTimeClick: (startMs: number) => void;
 };
@@ -49,25 +44,12 @@ function initials(name: string): string {
   return letters.toUpperCase();
 }
 
-type AvatarProps = {
-  participant: ParticipantStatus;
-  spotlit: boolean;
-  pinned: boolean;
-  isTouch: boolean;
-  onHover: (id: string | null) => void;
-  onPin: (id: string | null) => void;
-};
-
 function upcomingDays(days: FreeDay[]): FreeDay[] {
   const nowMs = Date.now();
   return days.filter((day) => day.ranges[day.ranges.length - 1].endMs > nowMs);
 }
 
-function AvatarTooltip({
-  participant,
-  pinned,
-  isTouch,
-}: Pick<AvatarProps, "participant" | "pinned" | "isTouch">) {
+function AvatarTooltip({ participant }: { participant: ParticipantStatus }) {
   const name = participant.isMe ? `${participant.name} (you)` : participant.name;
   if (!participant.responded) return <>{name} · hasn't responded yet</>;
   const upcoming = upcomingDays(participant.days);
@@ -94,48 +76,28 @@ function AvatarTooltip({
       ) : (
         <span className="font-normal opacity-80">No upcoming times</span>
       )}
-      <span className="font-normal opacity-60">
-        {pinned
-          ? `${isTouch ? "Tap" : "Click"} to show everyone again`
-          : `${isTouch ? "Tap" : "Click"} to keep on the calendar`}
-      </span>
     </div>
   );
 }
 
-function Avatar({ participant, spotlit, pinned, isTouch, onHover, onPin }: AvatarProps) {
+function Avatar({ participant }: { participant: ParticipantStatus }) {
   const label = `${participant.isMe ? `${participant.name} (you)` : participant.name} · ${
     participant.responded ? "added their times" : "hasn't responded yet"
   }`;
   return (
     <Tooltip
-      content={<AvatarTooltip participant={participant} pinned={pinned} isTouch={isTouch} />}
+      content={<AvatarTooltip participant={participant} />}
       touchTrigger="tap"
       className="relative -ml-1.5 first:ml-0 hover:z-10 focus-within:z-10"
     >
-      <button
-        type="button"
-        aria-label={`${label}. Show only their times on the calendar`}
-        aria-pressed={pinned}
-        onPointerEnter={(event) => {
-          if (event.pointerType === "mouse") onHover(participant.id);
-        }}
-        onPointerLeave={(event) => {
-          if (event.pointerType === "mouse") onHover(null);
-        }}
-        onFocus={(event) => {
-          if (event.currentTarget.matches(":focus-visible")) onHover(participant.id);
-        }}
-        onBlur={() => onHover(null)}
-        onClick={() => onPin(pinned ? null : participant.id)}
-        onKeyDown={(event) => {
-          if (event.key === "Escape" && pinned) onPin(null);
-        }}
-        className={`relative inline-flex size-8 cursor-pointer items-center justify-center rounded-full border-2 border-card text-[11px] font-semibold transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+      <span
+        tabIndex={0}
+        aria-label={label}
+        className={`relative inline-flex size-8 cursor-default items-center justify-center rounded-full border-2 border-card text-[11px] font-semibold transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
           participant.responded
             ? "bg-brand/20 text-foreground"
             : "bg-secondary text-muted-foreground"
-        } ${spotlit ? "z-10 -translate-y-0.5 ring-2 ring-primary" : ""}`}
+        }`}
       >
         {initials(participant.name)}
         {participant.responded && (
@@ -144,7 +106,7 @@ function Avatar({ participant, spotlit, pinned, isTouch, onHover, onPin }: Avata
             className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-card bg-success"
           />
         )}
-      </button>
+      </span>
     </Tooltip>
   );
 }
@@ -159,10 +121,6 @@ export function ResponsesSummary({
   total,
   peakCount,
   highlightBest,
-  spotlightId,
-  pinnedId,
-  onSpotlightHover,
-  onSpotlightPin,
   onHighlightBestChange,
   onBestTimeClick,
 }: ResponsesSummaryProps) {
@@ -175,7 +133,6 @@ export function ResponsesSummary({
   const collapsed = !expanded && participants.length > MAX_AVATARS + 1;
   const shown = collapsed ? participants.slice(0, MAX_AVATARS) : participants;
   const hidden = collapsed ? participants.slice(MAX_AVATARS) : [];
-  const pinned = participants.find((participant) => participant.id === pinnedId);
 
   return (
     <div className="flex flex-col gap-3">
@@ -183,15 +140,7 @@ export function ResponsesSummary({
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <div className={`flex items-center gap-y-1.5 ${collapsed ? "" : "flex-wrap"}`}>
             {shown.map((participant) => (
-              <Avatar
-                key={participant.id}
-                participant={participant}
-                spotlit={participant.id === spotlightId}
-                pinned={participant.id === pinnedId}
-                isTouch={isTouch}
-                onHover={onSpotlightHover}
-                onPin={onSpotlightPin}
-              />
+              <Avatar key={participant.id} participant={participant} />
             ))}
             {hidden.length > 0 && (
               <Tooltip
@@ -203,11 +152,7 @@ export function ResponsesSummary({
                   type="button"
                   aria-label={`Show ${hidden.length} more participants`}
                   onClick={() => setExpanded(true)}
-                  className={`-ml-1.5 inline-flex size-8 cursor-pointer items-center justify-center rounded-full border-2 border-card bg-secondary text-[11px] font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                    hidden.some((participant) => participant.id === spotlightId)
-                      ? "ring-2 ring-primary"
-                      : ""
-                  }`}
+                  className="-ml-1.5 inline-flex size-8 cursor-pointer items-center justify-center rounded-full border-2 border-card bg-secondary text-[11px] font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   +{hidden.length}
                 </button>
@@ -223,26 +168,12 @@ export function ResponsesSummary({
               </button>
             )}
           </div>
-          {pinned ? (
-            <button
-              type="button"
-              onClick={() => onSpotlightPin(null)}
-              aria-label={`Stop showing only ${pinned.isMe ? "your" : `${pinned.name}'s`} times`}
-              className="inline-flex min-h-8 max-w-56 cursor-pointer items-center gap-1.5 rounded-full border border-primary bg-primary px-3 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card active:scale-[0.97]"
-            >
-              <span className="truncate">
-                {pinned.isMe ? "Your times" : `${pinned.name}'s times`}
-              </span>
-              <X className="size-3.5 shrink-0" aria-hidden />
-            </button>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              <span className="font-medium text-foreground tabular-nums">
-                {responded} of {participants.length}
-              </span>{" "}
-              responded
-            </p>
-          )}
+          <p className="text-sm text-muted-foreground">
+            <span className="font-medium text-foreground tabular-nums">
+              {responded} of {participants.length}
+            </span>{" "}
+            responded
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
